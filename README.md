@@ -109,48 +109,125 @@ API ที่จัดการข้อมูลผู้ใช้ต้อง�
 
 คำตอบ API อยู่ในรูปแบบ JSON โดยมี `success` และข้อมูลหรือข้อความแจ้งข้อผิดพลาด
 
+## เทคโนโลยีและเครื่องมือที่ใช้
+
+| เครื่องมือ | หน้าที่ในระบบ |
+|---|---|
+| Next.js 16 (App Router) | แสดงหน้าเว็บและสร้าง API Route Handlers ในโปรเจกต์เดียว |
+| React 19 | สร้างส่วนติดต่อผู้ใช้และองค์ประกอบแบบโต้ตอบ |
+| TypeScript 5 | เพิ่มชนิดข้อมูลให้โค้ดฝั่งหน้าเว็บและเซิร์ฟเวอร์ |
+| PostgreSQL | จัดเก็บบัญชีผู้ใช้ สิ่งของ หมวดหมู่ และประวัติการซ่อม |
+| Prisma ORM 7 + Prisma Client | นิยามโมเดล สร้าง client สำหรับ query และจัดการ migrations |
+| `@prisma/adapter-pg` และ `pg` | เชื่อม Prisma Client เข้ากับ PostgreSQL ผ่าน Node.js driver |
+| Auth.js / NextAuth.js v5 | เข้าสู่ระบบด้วย Google และจัดการ session โดยใช้ JWT |
+| Zod 4 | ตรวจสอบและแปลงข้อมูลจากฟอร์ม/API ก่อนบันทึก |
+| Tailwind CSS 4 | จัดรูปแบบหน้าจอด้วย utility classes |
+| ESLint 9 | ตรวจสอบรูปแบบและปัญหาที่พบบ่อยในโค้ด |
+| npm | ติดตั้ง dependencies และเรียกคำสั่งพัฒนา/ตรวจสอบจาก `package.json` |
+
+เวอร์ชัน dependencies ที่แน่นอนสำหรับการติดตั้งจะถูกล็อกไว้ใน `package-lock.json`; ใช้ `npm ci` เพื่อให้ได้ชุด dependencies เดียวกับที่ระบุใน lock file
+
+## โครงสร้างข้อมูลและการทำงาน
+
+### ข้อมูลหลัก
+
+- **User:** บัญชีผู้ใช้และบทบาท `USER` หรือ `ADMIN`
+- **Account / Session / VerificationToken:** ข้อมูลประกอบการยืนยันตัวตนที่ Prisma Adapter ใช้
+- **Category:** หมวดหมู่ส่วนกลาง (`userId` เป็น `null`) หรือหมวดหมู่ส่วนตัวของผู้ใช้
+- **Item:** สิ่งของและข้อมูลเจ้าของ ราคา วันที่ซื้อ และวันหมดประกัน
+- **RepairRecord:** รายการซ่อมที่เชื่อมกับสิ่งของแต่ละรายการ
+
+สิ่งของเป็นของผู้ใช้หนึ่งคนและมีหมวดหมู่ได้หนึ่งหมวดหมู่หรือไม่มีก็ได้ การลบผู้ใช้จะลบสิ่งของ/หมวดหมู่ส่วนตัวที่เกี่ยวข้อง และการลบสิ่งของจะลบประวัติการซ่อมของสิ่งของนั้น ส่วนการลบหมวดหมู่จะไม่ลบสิ่งของ แต่เอาหมวดหมู่ออกจากสิ่งของที่เคยผูกไว้
+
+### ลำดับการทำงาน
+
+1. ผู้ใช้เลือกเข้าสู่ระบบด้วย Google; Auth.js รับ callback จาก Google และ Prisma Adapter บันทึกข้อมูลบัญชีที่จำเป็นในฐานข้อมูล
+2. ระบบใช้ JWT เป็น session และอ่านบทบาทปัจจุบันของผู้ใช้จากฐานข้อมูล เพื่อใช้แยกสิทธิ์ผู้ใช้ทั่วไปกับผู้ดูแลระบบ
+3. หน้าเว็บเรียก API Route Handler ตามการกระทำ เช่น ดู Dashboard, ค้นหาสิ่งของ หรือบันทึกประวัติการซ่อม
+4. API ตรวจ session ก่อนทำงาน แล้วจำกัด query ของสิ่งของและประวัติการซ่อมด้วยรหัสเจ้าของ ผู้ใช้ทั่วไปจึงเข้าถึงข้อมูลของผู้ใช้อื่นไม่ได้ หมวดหมู่ที่เลือกได้ต้องเป็นหมวดหมู่ส่วนกลางหรือหมวดหมู่ของผู้ใช้คนนั้น
+5. ข้อมูลที่รับเข้ามาจะถูกตรวจด้วย Zod และตรวจสิทธิ์/ความสัมพันธ์เพิ่มเติมก่อน Prisma บันทึกหรืออ่านข้อมูลจาก PostgreSQL
+6. API ตอบกลับเป็น JSON พร้อมสถานะ HTTP และข้อความหรือรายละเอียด validation error เมื่อทำรายการไม่สำเร็จ
+7. Dashboard สรุปจำนวนสิ่งของ สถานะประกัน รายการใกล้หมดประกันใน 30 วัน รายการล่าสุด และจำนวนแยกตามหมวดหมู่ โดยคำนวณข้อมูลตามเจ้าของที่เข้าสู่ระบบ
+
+## คำสั่งสำหรับพัฒนาและตรวจสอบ
+
+คำสั่งต่อไปนี้กำหนดไว้ใน `package.json`:
+
+| คำสั่ง | การทำงาน |
+|---|---|
+| `npm run dev` | เปิดเซิร์ฟเวอร์สำหรับพัฒนา |
+| `npm run lint` | ตรวจโค้ดด้วย ESLint |
+| `npm run build` | สร้าง production build |
+| `npm run start` | เปิด production server หลังจาก build แล้ว |
+
 ## เริ่มต้นใช้งานในเครื่อง
 
 ### สิ่งที่ต้องเตรียม
 
-- Node.js และ npm
-- PostgreSQL
+- Node.js `20.9.0` ขึ้นไป และ npm
+- PostgreSQL ที่สร้างฐานข้อมูลสำหรับ KeepCare แล้ว พร้อมสิทธิ์เชื่อมต่อจากแอป
 - Google OAuth credentials สำหรับ Sign in with Google
 
 ### ติดตั้งและตั้งค่า
 
-ติดตั้ง dependencies:
+1. Clone repository และเข้าโฟลเดอร์โปรเจกต์
+
+```bash
+git clone https://github.com/fake141213/Keepcare.git
+cd Keepcare
+```
+
+2. ติดตั้ง dependencies ตาม lock file:
 
 ```bash
 npm ci
 ```
 
-สร้างไฟล์ `.env` ในโฟลเดอร์หลักของโปรเจกต์ แล้วกำหนดค่าต่อไปนี้โดยใช้ค่าจากระบบของคุณเอง:
-
-```dotenv
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
-AUTH_SECRET="สร้าง secret สำหรับ NextAuth"
-AUTH_GOOGLE_ID="Google OAuth Client ID"
-AUTH_GOOGLE_SECRET="Google OAuth Client Secret"
-```
-
-ตั้งค่า Authorized redirect URI ของ Google OAuth ให้ตรงกับ URL ที่ใช้ โดยค่าเริ่มต้นในเครื่องคือ:
+3. สร้าง OAuth Client ใน Google Cloud Console และเพิ่ม Authorized redirect URI ให้ตรงกับ URL ที่ใช้ ค่าเริ่มต้นสำหรับเครื่อง local คือ:
 
 ```text
 http://localhost:3000/api/auth/callback/google
 ```
 
-สร้าง Prisma Client และนำ migrations ไปใช้กับฐานข้อมูล:
+4. สร้างไฟล์ `.env` ที่โฟลเดอร์หลักของโปรเจกต์ แล้วใส่ค่าของ PostgreSQL และ Google OAuth ของคุณ:
+
+```dotenv
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
+AUTH_SECRET="secret สำหรับ Auth.js"
+AUTH_GOOGLE_ID="Google OAuth Client ID"
+AUTH_GOOGLE_SECRET="Google OAuth Client Secret"
+```
+
+สร้าง `AUTH_SECRET` แบบสุ่มได้ด้วย Node.js:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+5. สร้าง Prisma Client จาก schema และนำ migrations ที่มีใน repository ไปใช้กับฐานข้อมูล:
 
 ```bash
 npx prisma generate --config prisma7.config.ts
 npx prisma migrate deploy --config prisma7.config.ts
 ```
 
-เริ่มเซิร์ฟเวอร์:
+6. เริ่มเซิร์ฟเวอร์สำหรับพัฒนา:
 
 ```bash
 npm run dev
 ```
 
-เปิด [http://localhost:3000](http://localhost:3000)
+เปิด [http://localhost:3000](http://localhost:3000) แล้วทดสอบเข้าสู่ระบบด้วยบัญชี Google ที่ตั้งค่าไว้
+
+### ตรวจสอบก่อนนำขึ้นใช้งาน
+
+รัน ESLint และสร้าง production build:
+
+```bash
+npm run lint
+npm run build
+```
+
+เมื่อนำขึ้น production ให้กำหนด environment variables ชุดเดียวกับด้านบนใน hosting environment, ให้แอปเชื่อมต่อ PostgreSQL ได้, รัน `npx prisma migrate deploy --config prisma7.config.ts` ก่อนเริ่ม server แล้วสั่ง `npm run start` หลัง build สำเร็จ
+
+> อย่า commit ไฟล์ `.env`, OAuth credentials หรือ `AUTH_SECRET` ลง Git
