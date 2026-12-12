@@ -5,6 +5,9 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  // อนุญาตให้ Auth.js เชื่อถือ Host ที่แอปกำลังใช้งาน
+  trustHost: true,
+
   adapter: PrismaAdapter(prisma),
 
   providers: [Google],

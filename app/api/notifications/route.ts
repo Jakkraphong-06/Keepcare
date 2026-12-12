@@ -4,19 +4,19 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
+  const session = await auth();
+
+  if (!session?.user?.id) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "กรุณาเข้าสู่ระบบ",
+      },
+      { status: 401 }
+    );
+  }
+
   try {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "กรุณาเข้าสู่ระบบ",
-        },
-        { status: 401 }
-      );
-    }
-
     const userId = session.user.id;
 
     // กำหนดช่วงวันสำหรับตรวจสอบประกัน

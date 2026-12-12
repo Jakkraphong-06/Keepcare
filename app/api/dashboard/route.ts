@@ -40,19 +40,19 @@ function dateKeyToUtcDate(dateKey: string): Date {
 }
 
 export async function GET() {
+  const session = await auth();
+
+  if (!session?.user?.id) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "กรุณาเข้าสู่ระบบ",
+      },
+      { status: 401 }
+    );
+  }
+
   try {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "กรุณาเข้าสู่ระบบ",
-        },
-        { status: 401 }
-      );
-    }
-
     const userId = session.user.id;
 
     // ใช้วันที่ปัจจุบันตามประเทศไทย

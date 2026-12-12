@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 type RepairRecord = {
@@ -21,6 +21,14 @@ type ApiResponse<T> = {
 };
 
 export default function EditRepairPage() {
+  return (
+    <Suspense fallback={<RepairFormSkeleton />}>
+      <EditRepairForm />
+    </Suspense>
+  );
+}
+
+function EditRepairForm() {
   const params = useParams<{ id: string; repairId: string }>();
   const router = useRouter();
 
@@ -176,12 +184,7 @@ export default function EditRepairPage() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto max-w-2xl animate-pulse space-y-4">
-        <div className="h-8 w-56 rounded bg-gray-200" />
-        <div className="h-64 rounded-xl bg-gray-200" />
-      </div>
-    );
+    return <RepairFormSkeleton />;
   }
 
   if (error && !description && !repairDate) {
@@ -324,6 +327,15 @@ export default function EditRepairPage() {
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+function RepairFormSkeleton() {
+  return (
+    <div className="mx-auto max-w-2xl animate-pulse space-y-4">
+      <div className="h-8 w-56 rounded bg-gray-200" />
+      <div className="h-64 rounded-xl bg-gray-200" />
     </div>
   );
 }
